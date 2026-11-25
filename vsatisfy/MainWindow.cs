@@ -128,57 +128,14 @@ public unsafe class MainWindow : Window, IDisposable
     {
         _rewards.Clear();
 
-        var inst = SatisfactionSupplyManager.Instance();
-        var bonusOverrideRow = inst->BonusGuaranteeRowId != 0xFF ? inst->BonusGuaranteeRowId : Calculations.CalculateBonusGuarantee();
-        var bonusOverride = bonusOverrideRow >= 0 ? Service.LuminaRow<SatisfactionBonusGuarantee>((uint)bonusOverrideRow) : null;
-        var supplySheet = Service.LuminaSheetSubrow<SatisfactionSupply>()!;
         foreach (var npc in _npcs)
         {
-            var sheetIndex = (byte)(npc.Index + 1);
-            npc.Rank = inst->SatisfactionRanks[npc.Index];
-            npc.SatisfactionCur = inst->Satisfaction[npc.Index];
-            npc.SatisfactionMax = Service.LuminaRow<SatisfactionNpc>(sheetIndex)!.Value.SatisfactionNpcParams[npc.Rank].SatisfactionRequired;
-            npc.UsedDeliveries = inst->UsedAllowances[npc.Index];
-            npc.Requests = npc.Rank > 0 ? Calculations.CalculateRequestedItems(npc.SupplyIndex, inst->SupplySeed) : [];
-            Array.Fill(npc.IsBonusOverride, false);
-            if (npc.Rank == 5 && bonusOverride != null)
-            {
-                npc.IsBonusOverride[0] = bonusOverride.Value.BonusDoH.Contains(sheetIndex);
-                npc.IsBonusOverride[1] = bonusOverride.Value.BonusDoL.Contains(sheetIndex);
-                npc.IsBonusOverride[2] = bonusOverride.Value.BonusFisher.Contains(sheetIndex);
-            }
-            var supplyRows = supplySheet.GetRow(npc.SupplyIndex);
             for (int i = 0; i < npc.Requests.Length; ++i)
             {
-                npc.EffectiveRequests[i] = npc.Requests[i];
-                var supply = supplyRows[(int)npc.Requests[i]];
-                if (npc.IsBonusOverride[i] && !supply.IsBonus)
-                {
-                    for (ushort j = 0; j < supplyRows.Count; ++j)
-                    {
-                        var supplyOverride = supplyRows[j];
-                        if (supplyOverride.Slot == supply.Slot && supplyOverride.IsBonus)
-                        {
-                            supply = supplyOverride;
-                            npc.EffectiveRequests[i] = j;
-                            break;
-                        }
-                    }
-                }
-                npc.IsBonusEffective[i] = npc.IsBonusOverride[i] || supply.IsBonus;
-                npc.Rewards[i] = supply.Reward.RowId;
-                npc.TurnInItems[i] = supply.Item.RowId;
-
                 var reward = Service.LuminaRow<SatisfactionSupplyReward>(npc.Rewards[i])!.Value;
                 AddPotentialReward(reward.SatisfactionSupplyRewardData[0].RewardCurrency, reward.SatisfactionSupplyRewardData[0].QuantityHigh * reward.BonusMultiplier / 100, npc.MaxDeliveries - npc.UsedDeliveries);
                 AddPotentialReward(reward.SatisfactionSupplyRewardData[1].RewardCurrency, reward.SatisfactionSupplyRewardData[1].QuantityHigh * reward.BonusMultiplier / 100, npc.MaxDeliveries - npc.UsedDeliveries); // todo: don't add at low level?..
             }
-
-            if (npc.GatherData == null || npc.GatherData.GatherItemId != npc.TurnInItems[1])
-                npc.GatherData = new(npc.TurnInItems[1]);
-
-            if (npc.FishData == null || npc.FishData.FishItemId != npc.TurnInItems[2])
-                npc.FishData = new(npc.TurnInItems[2]);
 
             if (npc.AchievementMax == 0 && npc.AchievementId != 0 && Plugin.Config.AutoFetchAchievements)
                 _achi.Request(npc.AchievementId);
@@ -189,7 +146,7 @@ public unsafe class MainWindow : Window, IDisposable
         var rewardSpan = CollectionsMarshal.AsSpan(_rewards);
         if (rewardSpan.Length > 0)
         {
-            var remainingAllowances = inst->GetRemainingAllowances();
+            var remainingAllowances = SatisfactionSupplyManager.Instance()->GetRemainingAllowances();
             int mergeDest = 0;
             rewardSpan[0].Count = Math.Min(rewardSpan[0].Count, remainingAllowances);
             for (int i = 1; i < _rewards.Count; ++i)
