@@ -183,14 +183,16 @@ public unsafe class MainWindow : Window, IDisposable
         ImGui.SameLine();
         ImGui.Text($"Status: {Svc.Automation.CurrentTask?.Status ?? "idle"}");
 
-        using var table = ImRaii.Table("main_table", 5);
+        var barWidth = ImGui.CalcTextSize("999 / 999 (99.9)").X + ImGui.GetStyle().FramePadding.X * 2;
+
+        using var table = ImRaii.Table($"main_table_{(int)ImGui.GetFontSize()}", 5, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.Resizable);
         if (!table)
             return;
-        ImGui.TableSetupColumn("NPC", ImGuiTableColumnFlags.WidthFixed, 100);
-        ImGui.TableSetupColumn("Bonuses", ImGuiTableColumnFlags.WidthFixed, 90);
-        ImGui.TableSetupColumn("Deliveries", ImGuiTableColumnFlags.WidthFixed, 120);
-        ImGui.TableSetupColumn("Achievement (weeks)", ImGuiTableColumnFlags.WidthFixed, 120);
-        ImGui.TableSetupColumn("Actions");
+        ImGui.TableSetupColumn("NPC");
+        ImGui.TableSetupColumn("Bonuses");
+        ImGui.TableSetupColumn("Deliveries", ImGuiTableColumnFlags.WidthFixed, Math.Max(barWidth, ImGui.CalcTextSize("Deliveries").X));
+        ImGui.TableSetupColumn("Achievement (weeks)", ImGuiTableColumnFlags.WidthFixed, Math.Max(barWidth, ImGui.CalcTextSize("Achievement (weeks)").X));
+        ImGui.TableSetupColumn("Actions", ImGuiTableColumnFlags.WidthStretch);
         ImGui.TableHeadersRow();
         foreach (var npc in _npcs)
         {
@@ -212,12 +214,12 @@ public unsafe class MainWindow : Window, IDisposable
             }
 
             ImGui.TableNextColumn();
-            ImGui.ProgressBar((float)npc.UsedDeliveries / npc.MaxDeliveries, new(120, 0), $"{npc.UsedDeliveries} / {npc.MaxDeliveries}");
+            ImGui.ProgressBar((float)npc.UsedDeliveries / npc.MaxDeliveries, new(ImGui.GetContentRegionAvail().X, 0), $"{npc.UsedDeliveries} / {npc.MaxDeliveries}");
 
             ImGui.TableNextColumn();
             if (npc.AchievementMax > 0)
-                ImGui.ProgressBar((float)npc.AchievementCur / npc.AchievementMax, new(120, 0), $"{npc.AchievementCur} / {npc.AchievementMax} ({(npc.AchievementMax - npc.AchievementCur) / 6.0:0.0})");
-            else if (npc.AchievementId != 0 && !Plugin.Config.AutoFetchAchievements && ImGui.Button("Fetch...", new(120, 0)))
+                ImGui.ProgressBar((float)npc.AchievementCur / npc.AchievementMax, new(ImGui.GetContentRegionAvail().X, 0), $"{npc.AchievementCur} / {npc.AchievementMax} ({(npc.AchievementMax - npc.AchievementCur) / 6.0:0.0})");
+            else if (npc.AchievementId != 0 && !Plugin.Config.AutoFetchAchievements && ImGui.Button("Fetch...", new(ImGui.GetContentRegionAvail().X, 0)))
                 _achi.Request(npc.AchievementId);
 
             ImGui.TableNextColumn();
@@ -227,13 +229,13 @@ public unsafe class MainWindow : Window, IDisposable
 
     private void DrawCurrenciesTable()
     {
-        using var table = ImRaii.Table("currencies_table", 4);
+        using var table = ImRaii.Table("currencies_table", 4, ImGuiTableFlags.SizingFixedFit);
         if (!table)
             return;
-        ImGui.TableSetupColumn("Currency", ImGuiTableColumnFlags.WidthFixed, 180);
-        ImGui.TableSetupColumn("Current", ImGuiTableColumnFlags.WidthFixed, 80);
-        ImGui.TableSetupColumn("Max gain", ImGuiTableColumnFlags.WidthFixed, 80);
-        ImGui.TableSetupColumn("Overcap", ImGuiTableColumnFlags.WidthFixed, 80);
+        ImGui.TableSetupColumn("Currency");
+        ImGui.TableSetupColumn("Current");
+        ImGui.TableSetupColumn("Max gain");
+        ImGui.TableSetupColumn("Overcap");
         ImGui.TableHeadersRow();
         var cm = CurrencyManager.Instance();
         foreach (var reward in _rewards)
