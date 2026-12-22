@@ -44,14 +44,24 @@ public abstract class AutoCommon : TaskBase
         var delivery = DeliveryPhase.None;
         var loggedDeliveryWait = false;
         var remaining = npc.RemainingTurnins(slot);
+        var startRank = npc.Rank;
         var interacts = 0;
+        var menuSelects = 0;
+        var requestChanged = false; // rank up
         while (true)
         {
-            var curRemaining = npc.RemainingTurnins(slot);
+            var curRemaining = requestChanged ? 0 : npc.RemainingTurnins(slot);
+            if (!requestChanged && (npc.Rank != startRank || npc.TurnInItems[slot] != itemId || curRemaining > remaining))
+            {
+                requestChanged = true;
+                Log($"request changed mid turn-in");
+                curRemaining = 0;
+            }
             if (curRemaining != remaining)
             {
                 remaining = curRemaining;
                 interacts = 0;
+                menuSelects = 0;
                 delivery = DeliveryPhase.None;
             }
             if (delivery == DeliveryPhase.Requested && IsRequestFilled(itemId))
@@ -88,6 +98,7 @@ public abstract class AutoCommon : TaskBase
                     break;
                 case TurnInState.NpcMenu when canAct:
                     acted = true;
+                    ErrorIf(++menuSelects > MaxAttempts, $"Failed to deliver to {npc.Name}");
                     AddonSelectString.Select(0);
                     break;
                 case TurnInState.CloseMenu when canAct:
